@@ -4,17 +4,16 @@
 
 #pragma once
 #include <vector>
+#include <memory>
+#include "../../controller/State.h"
 
 
 class LibraryView {
 private:
+    std::shared_ptr<State> appState;
+
     //searching
     char searchBuffer[256];
-    std::vector<std::string> filteredMedia;
-    std::vector<std::string> allMediaPaths;
-
-    //selection state
-    int selectedIndex;
 
     //CSV file path
     std::string csvFilePath;
@@ -31,7 +30,7 @@ private:
     bool matchesSearchQuery(const std::string& mediaInfo, const std::string& query);
 
 public:
-    LibraryView(const std::string& csvPath = "assets/player.csv"); //hardcode
+    LibraryView(std::shared_ptr<State> state, const std::string& csvPath = "assets/player.csv");
 
     ~LibraryView(); //destructor
 
@@ -46,4 +45,3 @@ public:
     std::string getSelectedMediaPath() const;
     std::vector<std::string> getFilteredResults() const;
 };
-

@@ -14,8 +14,8 @@
 
 namespace fs = std::filesystem;
 
-LibraryView::LibraryView(const std::string &csvPath)
-    : csvFilePath(csvPath), selectedIndex(-1) {
+LibraryView::LibraryView(std::shared_ptr<State> state, const std::string &csvPath)
+    : appState(state), csvFilePath(csvPath) {
     std::memset(searchBuffer, 0, sizeof(searchBuffer));
 
     std::string libDir = "assets/lib";
@@ -40,8 +40,7 @@ LibraryView::~LibraryView() = default;
  * Handles file I/O and initial data loading
  */
 void LibraryView::loadMediaFromCSV(const std::string &csvPath) {
-    allMediaPaths.clear();
-    filteredMedia.clear();
+    std::vector<std::string> allPaths;
 
     std::ifstream file(csvPath);
     if (!file.is_open()) {
@@ -56,12 +55,17 @@ void LibraryView::loadMediaFromCSV(const std::string &csvPath) {
 
         // Expected format: Song|Title|Path|PlayCount|Artist
         if (fields.size() >= 3) {
-            allMediaPaths.push_back(line); // Store full line for reference
+            allPaths.push_back(line); // Store full line for reference
         }
     }
 
     file.close();
-    filteredMedia = allMediaPaths; // Initially show all
+
+    if (appState) {
+        appState->setAllMediaPaths(allPaths);
+        appState->setFilteredResults(allPaths); // Initially show all
+        appState->setSelectedIndex(-1);
+    }
 }
 
 /**
@@ -110,16 +114,21 @@ bool LibraryView::matchesSearchQuery(const std::string &mediaInfo,
  * Uses std::copy_if algorithm from <algorithm>
  */
 void LibraryView::updateFilteredResults(const std::string &searchQuery) {
-    filteredMedia.clear();
+    if (!appState) return;
+
+    std::vector<std::string> filtered;
+    const auto& allPaths = appState->getAllMediaPaths();
 
     std::copy_if(
-        allMediaPaths.begin(),
-        allMediaPaths.end(),
-        std::back_inserter(filteredMedia),
+        allPaths.begin(),
+        allPaths.end(),
+        std::back_inserter(filtered),
         [this, &searchQuery](const std::string &mediaPath) {
             return matchesSearchQuery(mediaPath, searchQuery);
         }
     );
+
+    appState->setFilteredResults(filtered);
 }
 
 /**
@@ -168,7 +177,7 @@ static std::string getMediaDisplayName(const std::string &csvLine) {
  */
 void LibraryView::renderMediaItem(const std::string &mediaPath, int index) {
     std::string displayName = getMediaDisplayName(mediaPath);
-    bool isSelected = (index == selectedIndex);
+    bool isSelected = appState && (index == appState->getSelectedIndex());
 
     // Highlight selected item
     if (isSelected) {
@@ -194,8 +203,15 @@ void LibraryView::renderMediaItem(const std::string &mediaPath, int index) {
  * Updates internal state when user selects a media item
  */
 void LibraryView::handleMediaSelection(int index) {
-    if (index >= 0 && index < static_cast<int>(filteredMedia.size())) {
-        selectedIndex = index;
+    if (!appState) return;
+    const auto& filtered = appState->getFilteredResults();
+    if (index >= 0 && index < static_cast<int>(filtered.size())) {
+        appState->setSelectedIndex(index);
+
+        // As a single source of truth, whenever we select in library,
+        // we can also set the core player media.
+        appState->setPlaylistStrings(filtered);
+        appState->playSongFromPlaylist(index);
     }
 }
 
@@ -246,12 +262,16 @@ void LibraryView::generateCSVFromDirectory(const std::string &directoryPath, con
  * Displays filtered media items using a child window
  */
 void LibraryView::renderMediaList() {
+    if (!appState) return;
+
     ImGui::BeginChild("MediaList", ImVec2(0, -40), true, ImGuiWindowFlags_AlwaysVerticalScrollbar);
 
     std::map<std::string, std::vector<std::pair<int, std::string> > > playlists;
 
-    for (int i = 0; i < static_cast<int>(filteredMedia.size()); ++i) {
-        std::vector<std::string> fields = parseCSVLine(filteredMedia[i]);
+    const auto& filtered = appState->getFilteredResults();
+
+    for (int i = 0; i < static_cast<int>(filtered.size()); ++i) {
+        std::vector<std::string> fields = parseCSVLine(filtered[i]);
         std::string playlistName = "Uncategorized";
         if (fields.size() > 2) {
             std::string pathStr = fields[2];
@@ -267,7 +287,7 @@ void LibraryView::renderMediaList() {
                 }
             }
         }
-        playlists[playlistName].push_back({i, filteredMedia[i]});
+        playlists[playlistName].push_back({i, filtered[i]});
     }
 
     for (const auto &[playlist, items]: playlists) {
@@ -280,7 +300,7 @@ void LibraryView::renderMediaList() {
     }
 
     // Show "No results" message if list is empty
-    if (filteredMedia.empty() && !std::string(searchBuffer).empty()) {
+    if (filtered.empty() && !std::string(searchBuffer).empty()) {
         ImGui::TextDisabled("No matches found...");
     }
 
@@ -294,10 +314,11 @@ void LibraryView::renderMediaList() {
  */
 void LibraryView::render() {
     ImGuiIO &io = ImGui::GetIO();
+    float bottomBarHeight = 80.0f; // Leaving this variable for consistency, but will use it for library height offset if PlayerView occupies bottom.
     float libraryWidth = io.DisplaySize.x * 0.30f; // 30% of screen width
 
-    ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowSize(ImVec2(libraryWidth, io.DisplaySize.y), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(libraryWidth, io.DisplaySize.y - bottomBarHeight), ImGuiCond_Always);
 
     if (ImGui::Begin("Library", nullptr, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize)) {
         // Title
@@ -314,7 +335,9 @@ void LibraryView::render() {
 
         // Status bar
         ImGui::Separator();
-        ImGui::Text("Total: %zu | Filtered: %zu", allMediaPaths.size(), filteredMedia.size());
+        if (appState) {
+            ImGui::Text("Total: %zu | Filtered: %zu", appState->getAllMediaPaths().size(), appState->getFilteredResults().size());
+        }
 
         ImGui::End();
     }
@@ -332,16 +355,19 @@ void LibraryView::refreshLibrary() {
 
 //getters
 int LibraryView::getSelectedMediaIndex() const {
-    return selectedIndex;
+    return appState ? appState->getSelectedIndex() : -1;
 }
 
 std::string LibraryView::getSelectedMediaPath() const {
-    if (selectedIndex >= 0 && selectedIndex < static_cast<int>(filteredMedia.size())) {
-        return filteredMedia[selectedIndex];
+    if (!appState) return "";
+    const auto& filtered = appState->getFilteredResults();
+    int idx = appState->getSelectedIndex();
+    if (idx >= 0 && idx < static_cast<int>(filtered.size())) {
+        return filtered[idx];
     }
     return "";
 }
 
 std::vector<std::string> LibraryView::getFilteredResults() const {
-    return filteredMedia;
+    return appState ? appState->getFilteredResults() : std::vector<std::string>();
 }

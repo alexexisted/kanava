@@ -43,10 +43,6 @@ add_executable(kanava
         src/view/visuals/VisualizerView.cpp
         src/view/visuals/VisualizerView.h
         ${IMGUI_SOURCES}
-        src/view/player_bar/PlayerBar.cpp
-        src/view/player_bar/PlayerBar.h
-        src/view/player_bar/StartStop.cpp
-        src/view/player_bar/StartStop.h
 )
 
 target_include_directories(kanava PRIVATE ${IMGUI_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/src)

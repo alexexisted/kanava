@@ -1,10 +1,14 @@
 #include <iostream>
+#include <memory>
 #include <GLFW/glfw3.h>
+
+#include "controller/State.h"
 #include "imgui/imgui.h"
 #include "imgui/imgui_impl_glfw.h"
 #include "imgui/imgui_impl_opengl3.h"
 #include "src/utils/SetupStyles.h"
 #include "view/library/LibraryView.h"
+#include "view/player_bar/PlayerView.h"
 
 
 class PlayerView;
@@ -38,10 +42,16 @@ int main() {
 
     SetupStyles();
 
+    // Initialize State
+    std::shared_ptr<State> appState = std::make_shared<State>();
+
     //init LibraryView
     std::unique_ptr<LibraryView> libraryView;
+    std::unique_ptr<PlayerView> playerView;
+
     try {
-        libraryView = std::make_unique<LibraryView>("../assets/player.csv");
+        libraryView = std::make_unique<LibraryView>(appState, "../assets/player.csv");
+        playerView = std::make_unique<PlayerView>(appState);
     } catch (const std::exception &e) {
         std::cerr << "Error initializing LibraryView: " << e.what() << std::endl;
         ImGui_ImplOpenGL3_Shutdown();
@@ -63,17 +73,7 @@ int main() {
 
         // Render LibraryView
         libraryView->render();
-
-        // Debug: Show selected media info
-        int selectedIndex = libraryView->getSelectedMediaIndex();
-        if (selectedIndex >= 0) {
-            std::string selectedPath = libraryView->getSelectedMediaPath();
-        }
-
-        // ImVec2 displaySize = ImGui::GetIO().DisplaySize;
-        // ImGuiWindowFlags windowFlags = ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize |
-        //                                ImGuiWindowFlags_NoMove
-        //                                | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoBringToFrontOnFocus;
+        playerView -> render();
 
         //rendering
         ImGui::Render();
