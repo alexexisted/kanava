@@ -3,139 +3,142 @@
 //
 
 #include "State.h"
-#include <sstream>
+
+#include <algorithm>
+#include <stdexcept>
+#include <cctype>
 
 State::State()
-    : currentSongIndex(-1),
-      currentPodcastIndex(-1),
+    : selectedIndex(-1),
+      currentIndex(-1),
       isPlaying(false),
-      isPaused(false),
-      elapsedTime(0.0f),
-      currentDuration(0.0f),
-      selectedIndex(-1) {}
+      isPaused(false) {}
 
 State::~State() = default;
 
-// Player control
-void State::setPlaying(bool playing) {
-    isPlaying = playing;
-    if (playing) isPaused = false;
+void State::loadLibrary(const std::vector<std::shared_ptr<MediaResource>>& items,
+                        const std::map<std::string, Playlist>& playlistsValue) {
+    libraryItems = items;
+    playlists = playlistsValue;
+    refreshFilteredEntries();
 }
 
-void State::setPaused(bool paused) {
-    isPaused = paused;
-}
-
-void State::setCurrentSongIndex(int index) {
-    currentSongIndex = index;
-}
-
-void State::setCurrentPodcastIndex(int index) {
-    currentPodcastIndex = index;
-}
-
-// Media info
-void State::setCurrentMediaPath(const std::string& path) {
-    currentMediaPath = path;
-}
-
-void State::setCurrentMediaTitle(const std::string& title) {
-    currentMediaTitle = title;
-}
-
-void State::setCurrentMediaArtist(const std::string& artist) {
-    currentMediaArtist = artist;
-}
-
-void State::setElapsedTime(float time) {
-    elapsedTime = time;
-}
-
-void State::setCurrentDuration(float duration) {
-    currentDuration = duration;
-}
-
-// Search/Filter state
 void State::setSearchQuery(const std::string& query) {
     searchQuery = query;
+    refreshFilteredEntries();
 }
 
-void State::setFilteredResults(const std::vector<std::string>& results) {
-    filteredResults = results;
+void State::refreshFilteredEntries() {
+    filteredEntries.clear();
+
+    for (const auto& [name, list] : playlists) {
+        const auto& items = list.getItems();
+        for (int i = 0; i < static_cast<int>(items.size()); ++i) {
+            const auto& item = items[i];
+            if (!item) {
+                continue;
+            }
+            if (searchQuery.empty()) {
+                filteredEntries.push_back({name, item, i});
+                continue;
+            }
+
+            std::string info = item->getInfo();
+            std::string query = searchQuery;
+            std::transform(info.begin(), info.end(), info.begin(), ::tolower);
+            std::transform(query.begin(), query.end(), query.begin(), ::tolower);
+
+            if (info.find(query) != std::string::npos) {
+                filteredEntries.push_back({name, item, i});
+            }
+        }
+    }
 }
 
-void State::setAllMediaPaths(const std::vector<std::string>& paths) {
-    allMediaPaths = paths;
+void State::setCurrentMedia(const std::shared_ptr<MediaResource>& item) {
+    currentItem = item;
 }
 
-void State::setSelectedIndex(int index) {
-    selectedIndex = index;
-}
-
-void State::setPlaylistStrings(const std::vector<std::string>& playlist) {
-    currentPlaylistStrings = playlist;
-}
-
-std::vector<std::string> State::getPlaylistStrings() const {
-    return currentPlaylistStrings;
-}
-
-void State::play() {
+void State::playEntry(const LibraryEntry& entry) {
+    if (!entry.item) {
+        throw std::runtime_error("Cannot play empty media entry");
+    }
+    currentPlaylist = entry.playlist;
+    currentIndex = entry.indexInPlaylist;
+    setCurrentMedia(entry.item);
+    currentItem->play(audioEngine);
     isPlaying = true;
     isPaused = false;
 }
 
+void State::playFromPlaylist(const std::string& playlistName, int index) {
+    auto it = playlists.find(playlistName);
+    if (it == playlists.end()) {
+        throw std::runtime_error("Playlist not found: " + playlistName);
+    }
+    const auto& items = it->second.getItems();
+    if (index < 0 || index >= static_cast<int>(items.size())) {
+        throw std::runtime_error("Index out of range for playlist: " + playlistName);
+    }
+    playEntry({playlistName, items[index], index});
+}
+
+void State::play() {
+    if (currentItem) {
+        audioEngine.resume();
+        isPlaying = true;
+        isPaused = false;
+    }
+}
+
 void State::pause() {
+    audioEngine.pause();
     isPlaying = false;
     isPaused = true;
 }
 
 void State::stop() {
+    audioEngine.stop();
     isPlaying = false;
     isPaused = false;
-    currentSongIndex = -1;
+    currentIndex = -1;
+    currentItem.reset();
 }
 
-void State::parseAndSetCurrentSong(const std::string& csvLine) {
-    std::vector<std::string> fields;
-    std::stringstream ss(csvLine);
-    std::string field;
-    while (std::getline(ss, field, '|')) {
-        fields.push_back(field);
+void State::next() {
+    if (currentPlaylist.empty()) {
+        return;
     }
-    // Expected format: Type|Title|Path|PlayCount|Artist
-    if (fields.size() >= 5) {
-        currentMediaTitle = fields[1];
-        currentMediaPath = fields[2];
-        currentMediaArtist = fields[4];
-    } else {
-        currentMediaTitle = "Unknown Track";
-        currentMediaPath = "";
-        currentMediaArtist = "";
+    auto it = playlists.find(currentPlaylist);
+    if (it == playlists.end()) {
+        return;
     }
-}
-
-void State::playSongFromPlaylist(int index) {
-    if (index >= 0 && index < static_cast<int>(currentPlaylistStrings.size())) {
-        currentSongIndex = index;
-        parseAndSetCurrentSong(currentPlaylistStrings[index]);
-        play();
+    const auto& items = it->second.getItems();
+    if (items.empty()) {
+        return;
     }
+    currentIndex = (currentIndex + 1) % static_cast<int>(items.size());
+    playEntry({currentPlaylist, items[currentIndex], currentIndex});
+    setSelected(currentPlaylist, currentIndex);
 }
 
-void State::nextSong() {
-    if (currentPlaylistStrings.empty()) return;
-    currentSongIndex = (currentSongIndex + 1) % currentPlaylistStrings.size();
-    playSongFromPlaylist(currentSongIndex);
+void State::previous() {
+    if (currentPlaylist.empty()) {
+        return;
+    }
+    auto it = playlists.find(currentPlaylist);
+    if (it == playlists.end()) {
+        return;
+    }
+    const auto& items = it->second.getItems();
+    if (items.empty()) {
+        return;
+    }
+    currentIndex = (currentIndex - 1 + static_cast<int>(items.size())) % static_cast<int>(items.size());
+    playEntry({currentPlaylist, items[currentIndex], currentIndex});
+    setSelected(currentPlaylist, currentIndex);
 }
 
-void State::previousSong() {
-    if (currentPlaylistStrings.empty()) return;
-    currentSongIndex = (currentSongIndex - 1 + static_cast<int>(currentPlaylistStrings.size())) % currentPlaylistStrings.size();
-    playSongFromPlaylist(currentSongIndex);
-}
-
-// Getters
 bool State::getIsPlaying() const {
     return isPlaying;
 }
@@ -144,54 +147,43 @@ bool State::getIsPaused() const {
     return isPaused;
 }
 
-int State::getCurrentSongIndex() const {
-    return currentSongIndex;
+std::string State::getCurrentMediaTitle() const {
+    return currentItem ? currentItem->getTitle() : "";
 }
 
-int State::getCurrentPodcastIndex() const {
-    return currentPodcastIndex;
+std::string State::getCurrentMediaCreator() const {
+    return currentItem ? currentItem->getCreator() : "";
 }
 
 std::string State::getCurrentMediaPath() const {
-    return currentMediaPath;
+    return currentItem ? currentItem->getPath() : "";
 }
 
-std::string State::getCurrentMediaTitle() const {
-    return currentMediaTitle;
+const std::vector<std::shared_ptr<MediaResource>>& State::getLibraryItems() const {
+    return libraryItems;
 }
 
-std::string State::getCurrentMediaArtist() const {
-    return currentMediaArtist;
+const std::map<std::string, Playlist>& State::getPlaylists() const {
+    return playlists;
 }
 
-float State::getElapsedTime() const {
-    return elapsedTime;
-}
-
-float State::getCurrentDuration() const {
-    return currentDuration;
+const std::vector<State::LibraryEntry>& State::getFilteredEntries() const {
+    return filteredEntries;
 }
 
 std::string State::getSearchQuery() const {
     return searchQuery;
 }
 
-std::vector<std::string> State::getFilteredResults() const {
-    return filteredResults;
-}
-
-std::vector<std::string> State::getAllMediaPaths() const {
-    return allMediaPaths;
+std::string State::getSelectedPlaylist() const {
+    return selectedPlaylist;
 }
 
 int State::getSelectedIndex() const {
     return selectedIndex;
 }
 
-std::vector<Song> State::getCurrentPlaylist() const {
-    return currentPlaylist;
-}
-
-std::vector<Podcast> State::getPodcastPlaylist() const {
-    return podcastPlaylist;
+void State::setSelected(const std::string& playlist, int index) {
+    selectedPlaylist = playlist;
+    selectedIndex = index;
 }

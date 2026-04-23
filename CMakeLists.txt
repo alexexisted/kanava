@@ -32,6 +32,9 @@ add_executable(kanava
         src/controller/StatsManager.h
         src/controller/State.cpp
         src/controller/State.h
+        src/controller/AudioEngine.cpp
+        src/controller/AudioEngine.h
+        src/vendor/miniaudio.h
         src/view/MainView.cpp
         src/view/MainView.h
         src/view/player_bar/PlayerView.cpp
@@ -45,6 +48,9 @@ add_executable(kanava
         ${IMGUI_SOURCES}
 )
 
-target_include_directories(kanava PRIVATE ${IMGUI_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_include_directories(kanava PRIVATE ${IMGUI_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR})
 
 target_link_libraries(kanava PRIVATE glfw OpenGL::GL)
+
+find_package(Threads REQUIRED)
+target_link_libraries(kanava PRIVATE Threads::Threads)

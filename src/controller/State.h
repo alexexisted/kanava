@@ -4,88 +4,72 @@
 
 #pragma once
 
+#include <map>
+#include <memory>
 #include <string>
 #include <vector>
-#include "../model/Song.h"
-#include "../model/Podcast.h"
+#include "../model/MediaResource.h"
+#include "../model/Playlist.h"
+#include "AudioEngine.h"
 
 class State {
-private:
-    //playlist state
-    std::vector<Song> currentPlaylist;
-    std::vector<Podcast> podcastPlaylist;
-    int currentSongIndex;
-    int currentPodcastIndex;
-
-    //player state
-    bool isPlaying;
-    bool isPaused;
-
-    //current media info
-    std::string currentMediaPath;
-    std::string currentMediaTitle;
-    std::string currentMediaArtist;
-    std::vector<std::string> currentPlaylistStrings;
-    float elapsedTime;
-    float currentDuration;
-
-    //library state
-    std::string searchQuery;
-    std::vector<std::string> allMediaPaths;
-    std::vector<std::string> filteredResults;
-    int selectedIndex;
-
 public:
+    struct LibraryEntry {
+        std::string playlist;
+        std::shared_ptr<MediaResource> item;
+        int indexInPlaylist;
+    };
+
     State();
     ~State();
 
-    //player control
-    void setPlaying(bool playing);
-    void setPaused(bool paused);
-    void setCurrentSongIndex(int index);
-    void setCurrentPodcastIndex(int index);
+    void loadLibrary(const std::vector<std::shared_ptr<MediaResource>>& items,
+                     const std::map<std::string, Playlist>& playlists);
 
-    //media info
-    void setCurrentMediaPath(const std::string& path);
-    void setCurrentMediaTitle(const std::string& title);
-    void setCurrentMediaArtist(const std::string& artist);
-    void setElapsedTime(float time);
-    void setCurrentDuration(float duration);
-
-    //search
     void setSearchQuery(const std::string& query);
-    void setFilteredResults(const std::vector<std::string>& results);
+    void refreshFilteredEntries();
 
-    //library
-    void setAllMediaPaths(const std::vector<std::string>& paths);
-    void setSelectedIndex(int index);
-
-    void setPlaylistStrings(const std::vector<std::string>& playlist);
-    std::vector<std::string> getPlaylistStrings() const;
-
-    //playback actions
+    void playEntry(const LibraryEntry& entry);
+    void playFromPlaylist(const std::string& playlistName, int index);
     void play();
     void pause();
     void stop();
-    void nextSong();
-    void previousSong();
-    void playSongFromPlaylist(int index);
-    void parseAndSetCurrentSong(const std::string& csvLine);
+    void next();
+    void previous();
 
-    //getters
     bool getIsPlaying() const;
     bool getIsPaused() const;
-    int getCurrentSongIndex() const;
-    int getCurrentPodcastIndex() const;
-    std::string getCurrentMediaPath() const;
+
     std::string getCurrentMediaTitle() const;
-    std::string getCurrentMediaArtist() const;
-    float getElapsedTime() const;
-    float getCurrentDuration() const;
+    std::string getCurrentMediaCreator() const;
+    std::string getCurrentMediaPath() const;
+
+    const std::vector<std::shared_ptr<MediaResource>>& getLibraryItems() const;
+    const std::map<std::string, Playlist>& getPlaylists() const;
+    const std::vector<LibraryEntry>& getFilteredEntries() const;
     std::string getSearchQuery() const;
-    std::vector<std::string> getFilteredResults() const;
-    std::vector<std::string> getAllMediaPaths() const;
+
+    std::string getSelectedPlaylist() const;
     int getSelectedIndex() const;
-    std::vector<Song> getCurrentPlaylist() const;
-    std::vector<Podcast> getPodcastPlaylist() const;
+    void setSelected(const std::string& playlist, int index);
+
+private:
+    void setCurrentMedia(const std::shared_ptr<MediaResource>& item);
+
+    std::vector<std::shared_ptr<MediaResource>> libraryItems;
+    std::map<std::string, Playlist> playlists;
+    std::vector<LibraryEntry> filteredEntries;
+
+    std::string searchQuery;
+    std::string selectedPlaylist;
+    int selectedIndex;
+
+    std::string currentPlaylist;
+    int currentIndex;
+    std::shared_ptr<MediaResource> currentItem;
+
+    bool isPlaying;
+    bool isPaused;
+
+    AudioEngine audioEngine;
 };

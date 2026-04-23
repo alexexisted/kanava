@@ -2,7 +2,7 @@
 // Created by alexa on 21/04/2026.
 //
 
-#include "../src/view/player_bar/PlayerView.h"
+#include "PlayerView.h"
 #include <imgui.h>
 
 PlayerView::PlayerView(std::shared_ptr<State> state) : appState(state) {
@@ -26,13 +26,13 @@ void PlayerView::renderPlayPauseButton() {
 
 void PlayerView::renderPreviousButton() {
     if (ImGui::Button("|<", ImVec2(50.0f, 35.0f))) {
-        if (appState) appState->previousSong();
+        if (appState) appState->previous();
     }
 }
 
 void PlayerView::renderNextButton() {
     if (ImGui::Button(">|", ImVec2(50.0f, 35.0f))) {
-        if (appState) appState->nextSong();
+        if (appState) appState->next();
     }
 }
 
@@ -48,11 +48,11 @@ void PlayerView::renderSongInfo() {
     ImGui::SetCursorPosY(infoOffsetY > 0 ? infoOffsetY : 0);
 
     std::string title = appState ? appState->getCurrentMediaTitle() : "Unknown Track";
-    std::string artist = appState ? appState->getCurrentMediaArtist() : "";
+    std::string creator = appState ? appState->getCurrentMediaCreator() : "";
 
     ImGui::TextUnformatted(title.empty() ? "Unknown Track" : title.c_str());
-    if (!artist.empty()) {
-        ImGui::TextDisabled("%s", artist.c_str());
+    if (!creator.empty()) {
+        ImGui::TextDisabled("%s", creator.c_str());
     }
     ImGui::EndGroup();
 }

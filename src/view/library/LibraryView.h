@@ -3,8 +3,9 @@
 //
 
 #pragma once
-#include <vector>
 #include <memory>
+#include <string>
+#include <vector>
 #include "../../controller/State.h"
 
 
@@ -21,13 +22,10 @@ private:
     //private helper methods
     void generateCSVFromDirectory(const std::string& directoryPath, const std::string& csvPath);
     void loadMediaFromCSV(const std::string& csvPath);
-    void updateFilteredResults(const std::string& searchQuery);
     void renderSearchBar();
     void renderMediaList();
-    void renderMediaItem(const std::string& mediaPath, int index);
-    void handleMediaSelection(int index);
+    void renderMediaItem(const State::LibraryEntry& entry);
     std::vector<std::string> parseCSVLine(const std::string& line);
-    bool matchesSearchQuery(const std::string& mediaInfo, const std::string& query);
 
 public:
     LibraryView(std::shared_ptr<State> state, const std::string& csvPath = "assets/player.csv");
@@ -39,9 +37,4 @@ public:
 
     //data management
     void refreshLibrary();
-
-    //getters
-    int getSelectedMediaIndex() const;
-    std::string getSelectedMediaPath() const;
-    std::vector<std::string> getFilteredResults() const;
 };
