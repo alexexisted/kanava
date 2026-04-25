@@ -147,6 +147,10 @@ bool State::getIsPaused() const {
     return isPaused;
 }
 
+float State::getCurrentAudioLevel() const {
+    return audioEngine.getCurrentLevel();
+}
+
 std::string State::getCurrentMediaTitle() const {
     return currentItem ? currentItem->getTitle() : "";
 }

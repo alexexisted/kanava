@@ -9,10 +9,12 @@
 #include "src/utils/SetupStyles.h"
 #include "view/library/LibraryView.h"
 #include "view/player_bar/PlayerView.h"
+#include "view/visuals/VisualizerView.h"
 
 
 class PlayerView;
 class LibraryView;
+class VisualizerView;
 
 int main() {
     if (!glfwInit()) return 1;
@@ -48,10 +50,12 @@ int main() {
     //init LibraryView
     std::unique_ptr<LibraryView> libraryView;
     std::unique_ptr<PlayerView> playerView;
+    std::unique_ptr<VisualizerView> visualizerView;
 
     try {
         libraryView = std::make_unique<LibraryView>(appState, "../assets/player.csv");
         playerView = std::make_unique<PlayerView>(appState);
+        visualizerView = std::make_unique<VisualizerView>(appState);
     } catch (const std::exception &e) {
         std::cerr << "Error initializing LibraryView: " << e.what() << std::endl;
         ImGui_ImplOpenGL3_Shutdown();
@@ -74,6 +78,7 @@ int main() {
         // Render LibraryView
         libraryView->render();
         playerView -> render();
+        visualizerView->render();
 
         //rendering
         ImGui::Render();

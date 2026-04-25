@@ -39,6 +39,7 @@ public:
 
     bool getIsPlaying() const;
     bool getIsPaused() const;
+    float getCurrentAudioLevel() const;
 
     std::string getCurrentMediaTitle() const;
     std::string getCurrentMediaCreator() const;
