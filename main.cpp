@@ -44,7 +44,7 @@ int main() {
 
     SetupStyles();
 
-    // Initialize State
+    //state
     std::shared_ptr<State> appState = std::make_shared<State>();
 
     //init LibraryView
@@ -75,14 +75,13 @@ int main() {
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
 
-        // Render LibraryView
         libraryView->render();
         playerView -> render();
         visualizerView->render();
 
         //rendering
         ImGui::Render();
-        glClearColor(0.06f, 0.07f, 0.15f, 1.0f); // Bright background outside ImGui
+        glClearColor(0.06f, 0.07f, 0.15f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
         glfwSwapBuffers(window);

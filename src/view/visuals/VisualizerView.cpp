@@ -30,8 +30,8 @@ float hash01(float seed) {
 
 ImVec4 randomRichColor(float seed, float alpha) {
     float h = hash01(seed);
-    float s = 0.8f + hash01(seed + 1.23f) * 0.2f; // Very high saturation, 0.8-1.0
-    float v = 1.0f; // Maximum brightness
+    float s = 0.8f + hash01(seed + 1.23f) * 0.2f;
+    float v = 1.0f;
     float r, g, b;
     ImGui::ColorConvertHSVtoRGB(h, s, v, r, g, b);
     return ImVec4(r, g, b, alpha);
@@ -106,7 +106,6 @@ void VisualizerView::drawBlob(const ImVec2& center,
     const float tf = static_cast<float>(t);
     const float audioLevel = std::clamp(state->getCurrentAudioLevel(), 0.0f, 1.0f);
 
-    // Constant frequency to prevent phase shifts that were causing severe jerking when audioLevel changes
     const float stateCycle = playing ? 2.0f : 4.6f;
     const float cycle = tf / stateCycle;
     const float stepA = std::floor(cycle);
@@ -114,7 +113,6 @@ void VisualizerView::drawBlob(const ImVec2& center,
     const float blend = cycle - stepA;
     const float smoothBlend = blend * blend * (3.0f - 2.0f * blend);
 
-    // Smoothly transition between random rich colors. Full opacity (alpha = 1.0f)
     const ImVec4 innerA = randomRichColor(stepA * 1.73f + phase * 13.0f, 1.0f);
     const ImVec4 innerB = randomRichColor(stepB * 1.73f + phase * 13.0f, 1.0f);
     const ImVec4 outerA = randomRichColor(stepA * 2.11f + phase * 17.0f, 1.0f);
@@ -123,7 +121,6 @@ void VisualizerView::drawBlob(const ImVec2& center,
     const ImColor dynamicInner(mixColor(innerA, innerB, smoothBlend));
     const ImColor dynamicOuter(mixColor(outerA, outerB, smoothBlend));
 
-    // Randomized morph profile per cycle with smooth interpolation.
     const float freq1 = (2.0f + std::floor(hash01(stepA + phase * 5.0f) * 5.0f));
     const float freq2 = (3.0f + std::floor(hash01(stepA + phase * 7.0f + 19.0f) * 6.0f));
     const float freq1Next = (2.0f + std::floor(hash01(stepB + phase * 5.0f) * 5.0f));
@@ -143,7 +140,6 @@ void VisualizerView::drawBlob(const ImVec2& center,
     const float amp = playing ? (0.2f + hash01(stepA + 101.0f) * 0.05f + audioLevel * 0.25f) : 0.08f;
     const float pulseStrength = playing ? (0.08f + audioLevel * 0.35f) : 0.05f;
 
-    // Fixed multiplier for time to prevent harsh sin wave jumps
     const float pulseRate = playing ? 2.6f : 1.0f;
     const float pulse = 1.0f + std::sin(tf * pulseRate + phase) * pulseStrength;
 

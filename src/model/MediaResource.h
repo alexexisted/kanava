@@ -24,11 +24,16 @@ public:
     virtual std::string getType() const = 0;
     virtual std::string getSortKey() const = 0;
 
+    //overloading
     bool operator==(const MediaResource& other) const {
         return getType() == other.getType() && getPath() == other.getPath();
     }
 
     bool operator<(const MediaResource& other) const {
         return getSortKey() < other.getSortKey();
+    }
+
+    std::string operator+(const std::string& extra) const {
+        return getInfo() + " " + extra;
     }
 };

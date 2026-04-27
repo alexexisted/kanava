@@ -28,19 +28,13 @@ add_executable(kanava
         src/model/Podcast.h
         src/model/Playlist.cpp
         src/model/Playlist.h
-        src/controller/StatsManager.cpp
-        src/controller/StatsManager.h
         src/controller/State.cpp
         src/controller/State.h
         src/controller/AudioEngine.cpp
         src/controller/AudioEngine.h
         src/vendor/miniaudio.h
-        src/view/MainView.cpp
-        src/view/MainView.h
         src/view/player_bar/PlayerView.cpp
         src/view/player_bar/PlayerView.h
-        src/utils/Visualizer.cpp
-        src/utils/Visualizer.h
         src/view/library/LibraryView.cpp
         src/view/library/LibraryView.h
         src/view/visuals/VisualizerView.cpp

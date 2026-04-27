@@ -66,10 +66,8 @@ AudioEngine::~AudioEngine() {
 void AudioEngine::dataCallback(ma_device* pDevice, void* pOutput, const void* pInput, ma_uint32 frameCount) {
     AudioEngine* audio = static_cast<AudioEngine*>(pDevice->pUserData);
 
-    // Read the mixed PCM frames from the engine
     ma_engine_read_pcm_frames(audio->engine, pOutput, frameCount, NULL);
 
-    // Calculate RMS from actual playing audio buffer to drive visualizer pulsing
     const float* frames = static_cast<const float*>(pOutput);
     const int totalSamples = frameCount * pDevice->playback.channels;
 
@@ -81,13 +79,12 @@ void AudioEngine::dataCallback(ma_device* pDevice, void* pOutput, const void* pI
 
     const float rms = std::sqrt(sumSq / std::max(1, totalSamples));
 
-    // Smooth the RMS level value with Fast Attack and Slow Decay for visual stability
     const float prevRms = audio->currentRmsLevel.load(std::memory_order_relaxed);
     float smoothedRms;
     if (rms > prevRms) {
-        smoothedRms = prevRms * 0.15f + rms * 0.85f; // Fast attack hits beat immediately
+        smoothedRms = prevRms * 0.15f + rms * 0.85f;
     } else {
-        smoothedRms = prevRms * 0.96f + rms * 0.04f; // Slow decay falls off smoothly
+        smoothedRms = prevRms * 0.96f + rms * 0.04f;
     }
 
     audio->currentRmsLevel.store(smoothedRms, std::memory_order_relaxed);
@@ -146,7 +143,5 @@ float AudioEngine::getCurrentLevel() const {
         return 0.0f;
     }
     float rawRms = currentRmsLevel.load(std::memory_order_relaxed);
-    // Apply a scaling factor to make RMS look better in UI
-    // Typical audio RMS goes to ~0.3 at full volume, so multiplying by 3.5 gives a good 0-1 range
     return std::clamp(rawRms * 3.5f, 0.0f, 1.0f);
 }

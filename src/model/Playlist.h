@@ -24,6 +24,8 @@ public:
     void sortByTitle();
     void shuffleItems();
     std::size_t countByType(const std::string& type) const;
+    bool hasItemByPath(const std::string& path) const;
+    std::shared_ptr<MediaResource> findByTitle(const std::string& title) const;
 
     void saveToCsv(const std::string& path) const;
 
