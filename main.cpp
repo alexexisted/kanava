@@ -11,11 +11,6 @@
 #include "view/player_bar/PlayerView.h"
 #include "view/visuals/VisualizerView.h"
 
-
-class PlayerView;
-class LibraryView;
-class VisualizerView;
-
 int main() {
     if (!glfwInit()) return 1;
     //something for apple devices
@@ -45,25 +40,28 @@ int main() {
     SetupStyles();
 
     //state
+    //multiple pointers can own the copy of the object at the same time
     std::shared_ptr<State> appState = std::make_shared<State>();
 
-    //init LibraryView
+    //init views via unique pointers so main have only 1 instance of each
     std::unique_ptr<LibraryView> libraryView;
     std::unique_ptr<PlayerView> playerView;
     std::unique_ptr<VisualizerView> visualizerView;
 
     try {
+        //returns unique_ptr that owns this object
         libraryView = std::make_unique<LibraryView>(appState, "../assets/player.csv");
         playerView = std::make_unique<PlayerView>(appState);
         visualizerView = std::make_unique<VisualizerView>(appState);
     } catch (const std::exception &e) {
-        std::cerr << "Error initializing LibraryView: " << e.what() << std::endl;
+        std::cerr << "Error initializing view: " << e.what() << std::endl;
+        //clean up graphics resources before exiting
         ImGui_ImplOpenGL3_Shutdown();
         ImGui_ImplGlfw_Shutdown();
         ImGui::DestroyContext();
         glfwDestroyWindow(window);
         glfwTerminate();
-        return 1;
+        return 1; //err code
     }
 
     //main loop of the app
@@ -75,8 +73,9 @@ int main() {
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
 
+        //draw each view
         libraryView->render();
-        playerView -> render();
+        playerView->render();
         visualizerView->render();
 
         //rendering
